@@ -4,55 +4,99 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Hapus Akun Yunaba</title>
+<title>Hapus Akun | Yunaba</title>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+*{box-sizing:border-box}
+body{margin:0;font-family:Arial,sans-serif;background:#f3f7f4;color:#26352c;min-height:100vh;display:grid;place-items:center;padding:24px}
+.card{background:white;width:100%;max-width:440px;padding:32px;border-radius:18px;box-shadow:0 8px 30px #183c2412}
+.logo{color:#258653;font-size:25px;font-weight:bold;margin-bottom:28px}
+h1{font-size:25px;margin:0 0 12px}
+p{color:#68766d;line-height:1.6;font-size:14px}
+.warning{background:#fff5ed;border:1px solid #f4d5c3;padding:13px;border-radius:10px;margin:20px 0;color:#96552e}
+input{width:100%;padding:13px;margin:7px 0 14px;border:1px solid #dce5de;border-radius:9px;font-size:14px}
+input:focus{outline:2px solid #9bd2ad;border-color:#258653}
+button{width:100%;padding:14px;border:0;border-radius:9px;background:#258653;color:white;font-weight:bold;cursor:pointer}
+button:disabled{opacity:.6;cursor:wait}
+.danger{background:#c83e3e}
+#status{font-size:13px;overflow-wrap:anywhere}
+footer{text-align:center;margin-top:25px;color:#9aa59d;font-size:12px}
+[hidden]{display:none!important}
+</style>
 </head>
 <body>
-<h1>Hapus Akun Yunaba</h1>
-<p>Penghapusan akun bersifat permanen. Seluruh target dan riwayat tabungan akan ikut dihapus.</p>
+<main class="card">
+<div class="logo">Yunaba.</div>
+<h1>Hapus Akun</h1>
+<p>Kelola penghapusan akun Yunaba secara mandiri.</p>
+<div class="warning">Perhatian: penghapusan bersifat permanen. Target dan riwayat tabungan terkait akun akan ikut dihapus.</div>
 
 <form id="login">
-<input id="email" type="email" placeholder="Email akun" required>
-<input id="password" type="password" placeholder="Password" required>
-<button>Masuk</button>
+<label>Email akun</label>
+<input id="email" type="email" placeholder="nama@email.com" required>
+<label>Password</label>
+<input id="password" type="password" placeholder="Masukkan password" required>
+<button id="loginBtn">Masuk</button>
 </form>
 
 <section id="deletion" hidden>
-<p>Untuk menghapus akun, ketik HAPUS AKUN:</p>
-<input id="confirm" placeholder="HAPUS AKUN">
-<button id="remove">Hapus Akun Permanen</button>
+<p>Login berhasil. Untuk melanjutkan, ketik <b>HAPUS AKUN</b> pada kolom berikut.</p>
+<input id="confirmation" placeholder="Ketik HAPUS AKUN">
+<button id="remove" class="danger">Hapus Akun Permanen</button>
 </section>
-<p id="status"></p>
+
+<p id="status" role="status"></p>
+<footer>© Yunaba · Aplikasi Pencatatan Tabunganmu</footer>
+</main>
 
 <script>
 const db = supabase.createClient(
 "https://tdiybdnsmqgltxeuestq.supabase.co",
 "sb_publishable_P2djW77uONVU8rzIu1X1NA_JagCM0bo"
 );
-const status = document.getElementById("status");
+const $ = id => document.getElementById(id);
+const status = $("status");
 
-document.getElementById("login").onsubmit = async e => {
+$("login").onsubmit = async e => {
  e.preventDefault();
+ $("loginBtn").disabled = true;
+ status.textContent = "Memeriksa akun...";
  const {error} = await db.auth.signInWithPassword({
-  email:email.value,password:password.value
+  email:$("email").value.trim(),
+  password:$("password").value
  });
- if(error) return status.textContent=error.message;
- login.hidden=true;
- deletion.hidden=false;
+ $("loginBtn").disabled = false;
+ if(error){status.textContent="Login gagal: "+error.message;return;}
+ $("login").hidden=true;
+ $("deletion").hidden=false;
  status.textContent="Login berhasil.";
 };
 
-document.getElementById("remove").onclick = async () => {
- if(confirm.value !== "HAPUS AKUN")
-  return status.textContent="Konfirmasi belum sesuai.";
- if(!confirm("Yakin menghapus akun secara permanen?")) return;
-
+$("remove").onclick = async () => {
+ if($("confirmation").value.trim()!=="HAPUS AKUN"){
+  status.textContent="Konfirmasi belum sesuai.";
+  return;
+ }
+ if(!window.confirm("Yakin menghapus akun secara permanen?"))return;
+ $("remove").disabled=true;
+ status.textContent="Sedang menghapus akun...";
  const {data:{session}}=await db.auth.getSession();
+ if(!session){
+  status.textContent="Sesi tidak ditemukan. Silakan login kembali.";
+  $("remove").disabled=false;
+  return;
+ }
  const {error}=await db.functions.invoke("delete-account",{
   body:{confirmation:"HAPUS AKUN"}
  });
- if(error) return status.textContent="Gagal: "+error.message;
- status.textContent="Akun berhasil dihapus.";
+ if(error){
+  status.textContent="Penghapusan gagal: "+error.message;
+  $("remove").disabled=false;
+  return;
+ }
+ await db.auth.signOut({scope:"local"});
+ $("deletion").hidden=true;
+ status.textContent="Akun berhasil dihapus secara permanen.";
 };
 </script>
 </body>
